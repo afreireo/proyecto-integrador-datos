@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pandas
+scikit-learn==1.8.0
+joblib
+beautifulsoup4
+nltk
+jinja2
+python-dotenv
+matplotlib

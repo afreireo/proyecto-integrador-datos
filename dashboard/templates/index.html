@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang='es'>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+    <title>ML Phishing Control</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f97316' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/><path d='M12 8v4'/><path d='M12 16h.01'/></svg>">
+    <script src='https://cdn.tailwindcss.com'></script>
+    <link href='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap' rel='stylesheet'>
+    <style>
+        :root {
+            --bg: #0b0d11;
+            --card: #12151c;
+            --border: #1e242f;
+            --primary: #6366f1;
+            --success: #10b981;
+            --danger: #f43f5e;
+            --info: #3b82f6;
+            --f1: #a855f7;
+            --warning: #f97316;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: #f1f5f9;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            letter-spacing: -0.01em;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.03) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.02) 0px, transparent 50%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            border-color: #2d3646;
+            transform: translateY(-1px);
+        }
+
+        .metric-icon {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--primary);
+            width: 32px; height: 32px;
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .status-pill {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 8px;
+            display: flex; align-items: center; gap: 6px;
+            border: 1px solid transparent;
+        }
+
+        .pill-healthy { background: rgba(16, 185, 129, 0.08); color: #34d399; border-color: rgba(16, 185, 129, 0.1); }
+        .pill-active { background: rgba(59, 130, 246, 0.08); color: #60a5fa; border-color: rgba(59, 130, 246, 0.1); }
+        .pill-inactive { background: rgba(244, 63, 94, 0.08); color: #fb7185; border-color: rgba(244, 63, 94, 0.1); }
+
+        .terminal-bg {
+            background-color: #090b0f;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #1e242f; border-radius: 10px; }
+        
+        .pulse {
+            animation: pulse-animation 2s infinite;
+        }
+
+        @keyframes pulse-animation {
+            0% { box-shadow: 0 0 0 0px rgba(16, 185, 129, 0.4); }
+            100% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        }
+
+        .table-row:hover { background-color: rgba(255, 255, 255, 0.02); }
+        
+        .glow-text {
+            text-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
+        }
+        
+        .animate-hover-spin svg {
+            transition: transform 0.4s ease-out;
+        }
+        
+        .animate-hover-spin:hover svg {
+            transform: rotate(45deg);
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2.5px solid #f97316;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2.5px solid #f97316;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-moz-range-thumb:hover {
+            transform: scale(1.25);
+        }
+    </style>
+</head>
+<body class='p-6 lg:p-10'>
+    <div class='max-w-7xl mx-auto'>
+        
+        <!-- Header -->
+        <div class='flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6'>
+            <div>
+                <div class='flex items-center gap-3 mb-1'>
+                    <div class='w-2 h-8 bg-orange-500 rounded-full'></div>
+                    <h1 class='text-3xl font-extrabold tracking-tight uppercase'>ML Phishing Control</h1>
+                </div>
+                <p class='text-xs text-zinc-400 font-black uppercase tracking-[0.4em] ml-5'>Threat Intelligence & Detection</p>
+            </div>
+            <div class='flex flex-col sm:flex-row items-start sm:items-center gap-4'>
+                <div id='provider-badge' class='mono text-xs font-black px-4 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-zinc-500 tracking-wider shadow-inner'>SERVICIO: INACTIVO</div>
+                <div id='clock' class='mono text-sm font-bold text-zinc-400 bg-zinc-900/80 px-5 py-2.5 rounded-xl border border-zinc-800 shadow-inner'>00:00:00</div>
+                <button onclick="openSettingsModal()" class="flex items-center justify-center w-11 h-11 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 transition-all text-zinc-400 hover:text-orange-500 shadow-inner cursor-pointer animate-hover-spin" title="Configuración">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83 2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Metrics Row -->
+        <div class='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-10'>
+            <!-- Precision -->
+            <div class='glass-card p-4 flex flex-col justify-between h-32'>
+                <div class='flex justify-between items-start'>
+                    <p class='text-sm font-black text-zinc-400 uppercase tracking-widest'>Precisión</p>
+                    <div class='metric-icon'><svg class='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z'></path></svg></div>
+                </div>
+                <div>
+                    <p class='text-3xl font-black text-white glow-text leading-tight' id='valPrecision'>0.00</p>
+                    <p class='text-[11px] font-bold text-zinc-500 uppercase mt-1'>UMBRAL ACEPTACIÓN > 95%</p>
+                </div>
+            </div>
+            <!-- Recall -->
+            <div class='glass-card p-4 flex flex-col justify-between h-32'>
+                <div class='flex justify-between items-start'>
+                    <p class='text-sm font-black text-zinc-400 uppercase tracking-widest'>Exhaustividad</p>
+                    <div class='metric-icon' style='color: #3b82f6;'><svg class='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M15 12a3 3 0 11-6 0 3 3 0 016 0z'></path><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'></path></svg></div>
+                </div>
+                <div>
+                    <p class='text-3xl font-black text-white leading-tight' id='valRecall'>0.00</p>
+                    <p class='text-[11px] font-bold text-zinc-500 uppercase mt-1'>UMBRAL ACEPTACIÓN > 90%</p>
+                </div>
+            </div>
+            <!-- F1 -->
+            <div class='glass-card p-4 flex flex-col justify-between h-32'>
+                <div class='flex justify-between items-start'>
+                    <p class='text-sm font-black text-zinc-400 uppercase tracking-widest'>F1-Score</p>
+                    <div class='metric-icon' style='color: #a855f7;'><svg class='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z'></path><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z'></path></svg></div>
+                </div>
+                <div>
+                    <p class='text-3xl font-black text-white leading-tight' id='valF1'>0.00</p>
+                    <p class='text-[11px] font-bold text-zinc-500 uppercase mt-1'>UMBRAL ACEPTACIÓN > 93%</p>
+                </div>
+            </div>
+            <!-- Latencia -->
+            <div class='glass-card p-4 flex flex-col justify-between h-32 border-r-4 border-r-emerald-500/50'>
+                <div class='flex justify-between items-start'>
+                    <p class='text-sm font-black text-zinc-400 uppercase tracking-widest'>Latencia</p>
+                    <div class='metric-icon' style='color: #10b981;'><svg class='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M13 10V3L4 14h7v7l9-11h-7z'></path></svg></div>
+                </div>
+                <div>
+                    <div class='flex items-baseline gap-1'>
+                        <p class='text-3xl font-black text-white leading-tight' id='latencyValue'>0</p>
+                        <span class='text-sm font-bold text-emerald-500 mono'>ms</span>
+                    </div>
+                    <p class='text-[11px] font-bold text-zinc-500 uppercase mt-1'>UMBRAL ACEPTACIÓN < 50 MS</p>
+                </div>
+            </div>
+        </div>
+
+        <div class='grid grid-cols-1 lg:grid-cols-12 gap-10'>
+            <!-- Sidebar Orchestration -->
+            <aside class='lg:col-span-4 space-y-6'>
+                <div class='glass-card p-6 border-t-2 border-t-indigo-500/30'>
+                    <h3 class='text-[11px] font-black text-zinc-400 uppercase tracking-[0.25em] mb-8'>Umbral y Análisis de Inferencia</h3>
+                    
+                    <!-- Umbral Section -->
+                    <div class='space-y-4 mb-8'>
+                        <div class='flex justify-between items-center'>
+                            <span class='text-zinc-500 font-bold uppercase text-[10px]'>Umbral de Phishing</span>
+                            <span class='text-sm font-bold text-orange-400 mono' id='valThreshold'>80.0%</span>
+                        </div>
+                        <div class='relative pt-1 flex items-center'>
+                            <input type="range" id="inputThreshold" min="10" max="95" step="1" value="80" 
+                                   class="w-full h-2 rounded-full appearance-none cursor-pointer focus:outline-none shadow-inner"
+                                   style="background: linear-gradient(to right, #10b981 0%, #f59e0b 50%, #ef4444 100%);"
+                                   oninput="onThresholdSliderInput(this.value)"
+                                   onchange="saveThreshold(this.value)">
+                        </div>
+                        <div class='text-[10px] text-zinc-500 leading-relaxed font-medium'>
+                            <span class='font-bold text-zinc-400'>Ajuste de Sensibilidad:</span> Desliza para modificar el umbral en tiempo real. Un umbral alto (&gt;80%) prioriza evitar falsas alarmas. Un umbral bajo (&lt;70%) captura más amenazas.
+                        </div>
+                    </div>
+
+                    <!-- Distribución Section -->
+                    <div class='space-y-4 pt-6 border-t border-zinc-800/50 mb-8'>
+                        <span class='text-zinc-500 font-bold uppercase text-[10px] block mb-2'>Distribución de Inferencia</span>
+                        
+                        <!-- Seguros -->
+                        <div class='space-y-1'>
+                            <div class='flex justify-between items-center text-[11px]'>
+                                <span class='text-emerald-400 font-bold uppercase tracking-wider'>Seguros (&lt;20%)</span>
+                                <span class='text-zinc-300 font-bold mono' id='countSeguros'>0</span>
+                            </div>
+                            <div class='h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden'>
+                                <div id='barSeguros' class='h-full bg-emerald-500 transition-all duration-500' style='width: 0%'></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Sospechosos -->
+                        <div class='space-y-1'>
+                            <div class='flex justify-between items-center text-[11px]'>
+                                <span class='text-amber-400 font-bold uppercase tracking-wider'>Sospechosos (20% - <span id='lblThresholdSospechoso'>80</span>%)</span>
+                                <span class='text-zinc-300 font-bold mono' id='countSospechosos'>0</span>
+                            </div>
+                            <div class='h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden'>
+                                <div id='barSospechosos' class='h-full bg-amber-500 transition-all duration-500' style='width: 0%'></div>
+                            </div>
+                        </div>
+
+                        <!-- Phishing -->
+                        <div class='space-y-1'>
+                            <div class='flex justify-between items-center text-[11px]'>
+                                <span class='text-rose-400 font-bold uppercase tracking-wider'>Phishing (&ge;<span id='lblThresholdPhish'>80</span>%)</span>
+                                <span class='text-zinc-300 font-bold mono' id='countPhishing'>0</span>
+                            </div>
+                            <div class='h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden'>
+                                <div id='barPhishing' class='h-full bg-rose-500 transition-all duration-500' style='width: 0%'></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Health Section -->
+                    <div class='pt-6 border-t border-zinc-800/50 space-y-3 text-xs'>
+                        <div class='flex items-center justify-between'>
+                            <span class='text-zinc-500 font-bold uppercase text-[10px]'>Estado del Motor IA</span>
+                            <div id='lbl-ml' class='status-pill pill-inactive'><div class='w-1.5 h-1.5 rounded-full bg-current'></div> Inactivo</div>
+                        </div>
+                        <div class='flex items-center justify-between'>
+                            <span class='text-zinc-500 font-bold uppercase text-[10px]'>Hilo de Ingesta</span>
+                            <div id='lbl-inter' class='status-pill pill-healthy'><div class='w-1.5 h-1.5 rounded-full bg-current pulse'></div> Healthy</div>
+                        </div>
+                        <!-- Oculto para no romper referencias en JS -->
+                        <div id='lbl-dashboard' class='hidden'></div>
+                        <div id='global-load' class='hidden'></div>
+                        <div id='load-bar' class='hidden'></div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <div class='lg:col-span-8 space-y-10'>
+                <div class='terminal-bg overflow-hidden shadow-2xl'>
+                    <div class='px-5 py-3.5 bg-[#12151c] border-b border-zinc-800 flex justify-between items-center'>
+                        <div class='flex gap-2.5 items-center'>
+                            <div class='w-3 h-3 rounded-full bg-rose-500/20'></div>
+                            <div class='w-3 h-3 rounded-full bg-amber-500/20'></div>
+                            <div class='w-3 h-3 rounded-full bg-emerald-500/20'></div>
+                        </div>
+                        <span class='text-xs font-black mono text-zinc-500 uppercase tracking-[0.2em]'>System.Log.Output</span>
+                        <a href='/api/logs/download' class='text-xs font-black mono text-emerald-400 hover:text-emerald-300 transition-all uppercase tracking-widest' download>Descargar Logs</a>
+                    </div>
+                    <div id='terminal-output' class='p-6 h-52 overflow-y-auto mono text-sm space-y-2 text-zinc-400 custom-scrollbar'></div>
+                </div>
+
+                <div class='space-y-5'>
+                    <div class='flex justify-between items-center px-2'>
+                        <h3 class='text-sm font-black text-zinc-400 uppercase tracking-[0.25em]'>Historial de Amenazas</h3>
+                        <div class='flex gap-6'>
+                            <button onclick='downloadHistory()' class='text-sm font-black text-emerald-400 hover:text-emerald-300 transition-all uppercase tracking-widest flex items-center gap-2'>Descargar</button>
+                            <button id='btn-edit' onclick='toggleEditMode()' class='text-sm font-black text-amber-400 hover:text-amber-300 transition-all uppercase tracking-widest flex items-center gap-2'>Editar</button>
+                            <button onclick='fetchHistory()' class='text-sm font-black text-indigo-400 hover:text-indigo-300 transition-all uppercase tracking-widest flex items-center gap-2'>Sincronizar</button>
+                        </div>
+                    </div>
+                    <div class='glass-card overflow-hidden flex flex-col'>
+                        <div class='overflow-y-auto custom-scrollbar' style='max-height: 480px;'>
+                            <table class='w-full text-left text-sm relative border-collapse'>
+                                <thead class='bg-[#12151c] border-b border-zinc-800 text-zinc-500 sticky top-0 z-10'>
+                                    <tr>
+                                        <th class='px-8 py-5 font-black uppercase text-xs tracking-[0.2em] bg-[#12151c]'>Buzón / Remitente</th>
+                                        <th class='px-8 py-5 font-black uppercase text-xs tracking-[0.2em] bg-[#12151c]'>Fecha</th>
+                                        <th class='px-8 py-5 font-black uppercase text-xs tracking-[0.2em] bg-[#12151c]'>Score IA</th>
+                                        <th class='px-8 py-5 font-black uppercase text-xs tracking-[0.2em] text-right bg-[#12151c]'>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id='history-table-body' class='divide-y divide-zinc-800/50'></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Modal -->
+        <div id="settings-modal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex items-center justify-center transition-all duration-300">
+            <div class="glass-card w-full max-w-3xl h-[80vh] flex flex-col overflow-hidden m-4 border border-zinc-800 shadow-2xl relative">
+                
+                <!-- Modal Header -->
+                <div class="px-6 py-5 bg-[#12151c] border-b border-zinc-800 flex justify-between items-center">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-5 h-5 text-orange-500 animate-hover-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        <h2 class="text-lg font-black uppercase tracking-wider text-white">Panel de Configuración</h2>
+                    </div>
+                    <button onclick="closeSettingsModal()" class="text-zinc-500 hover:text-zinc-300 text-lg font-bold w-8 h-8 rounded-lg flex items-center justify-center bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 transition-all cursor-pointer">&times;</button>
+                </div>
+
+                <!-- Tabs Navigation -->
+                <div class="flex bg-[#12151c]/80 border-b border-zinc-800/60 px-6">
+                    <button onclick="switchTab('servicios')" id="tab-btn-servicios" class="px-6 py-4 text-xs font-black uppercase tracking-widest border-b-2 border-orange-500 text-orange-500 transition-all cursor-pointer">Servicios</button>
+                    <button onclick="switchTab('usuarios')" id="tab-btn-usuarios" class="px-6 py-4 text-xs font-black uppercase tracking-widest border-b-2 border-transparent text-zinc-500 hover:text-zinc-300 transition-all cursor-pointer">Usuarios</button>
+                </div>
+
+                <!-- Modal Content (Scrollable) -->
+                <div class="p-6 flex-1 overflow-y-auto custom-scrollbar bg-[#0f1117]/40 space-y-6">
+                    
+                    <!-- Tab: Servicios -->
+                    <div id="tab-content-servicios" class="space-y-6">
+                        <div class="space-y-6">
+                            <h3 class="text-sm font-black text-zinc-400 uppercase tracking-widest">Credenciales y Ajustes de Conexión</h3>
+                            
+                            <!-- Collapsible Form: Zimbra -->
+                            <div class="glass-card p-5 border border-zinc-800 space-y-4">
+                                <div class="flex items-center justify-between border-b border-zinc-800/60 pb-2 mb-2">
+                                    <span class="text-xs font-black uppercase text-zinc-300 tracking-wider">Ajustes Zimbra (IMAP Local)</span>
+                                    <button onclick="saveProviderSettings('zimbra')" class="px-4 py-1.5 bg-orange-500 hover:bg-orange-600 active:scale-95 transition-all text-xs font-bold text-white rounded-lg shadow cursor-pointer">Guardar</button>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                                    <div class="space-y-1.5">
+                                        <label class="text-xs font-bold text-zinc-500 uppercase">Servidor (Host:Puerto)</label>
+                                        <input type="text" id="input-zimbra-host" placeholder="192.168.1.20:993" class="w-full bg-[#0d0f14] border border-zinc-800 rounded-lg px-3 py-2 text-zinc-300 focus:outline-none focus:border-zinc-700 font-medium text-xs">
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <label class="text-xs font-bold text-zinc-500 uppercase">Usuario Administrador</label>
+                                        <input type="text" id="input-zimbra-user" placeholder="admin" class="w-full bg-[#0d0f14] border border-zinc-800 rounded-lg px-3 py-2 text-zinc-300 focus:outline-none focus:border-zinc-700 font-medium text-xs">
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <label class="text-xs font-bold text-zinc-500 uppercase">Contraseña Administrador</label>
+                                        <input type="password" id="input-zimbra-pass" placeholder="••••••••" class="w-full bg-[#0d0f14] border border-zinc-800 rounded-lg px-3 py-2 text-zinc-300 focus:outline-none focus:border-zinc-700 font-medium text-xs">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Inputs dummies ocultos para no romper JS si hiciera referencia a ellos -->
+                            <div class="hidden">
+                                <input type="text" id="input-gmail-id">
+                                <input type="password" id="input-gmail-secret">
+                                <input type="text" id="input-outlook-id">
+                                <input type="password" id="input-outlook-secret">
+                                <input type="text" id="input-outlook-tenant">
+                                <div id="card-prov-gmail"></div>
+                                <div id="card-prov-outlook"></div>
+                                <div id="card-prov-zimbra"></div>
+                                <div id="dot-prov-gmail"></div>
+                                <div id="dot-prov-outlook"></div>
+                                <div id="dot-prov-zimbra"></div>
+                                <div id="dot-inner-prov-gmail"></div>
+                                <div id="dot-inner-prov-outlook"></div>
+                                <div id="dot-inner-prov-zimbra"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Usuarios -->
+                    <div id="tab-content-usuarios" class="hidden space-y-6">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <h3 class="text-sm font-black text-zinc-400 uppercase tracking-widest">Buzones Activos</h3>
+                                <p class="text-xs text-zinc-600 mt-1 uppercase font-bold">Selecciona el proveedor para administrar sus cuentas</p>
+                            </div>
+                            
+                            <!-- Provider Selector Buttons for Users (Ocultos para mantener referencias a IDs) -->
+                            <div class="hidden">
+                                <button id="btn-user-prov-zimbra"></button>
+                                <button id="btn-user-prov-gmail"></button>
+                                <button id="btn-user-prov-outlook"></button>
+                            </div>
+                        </div>
+
+                        <!-- Scrollable Users List -->
+                        <div class="glass-card border border-zinc-800 overflow-hidden flex flex-col h-48">
+                            <div class="overflow-y-auto custom-scrollbar flex-1">
+                                <table class="w-full text-left text-xs relative border-collapse">
+                                    <thead class="bg-[#12151c] border-b border-zinc-800 text-zinc-500 sticky top-0 z-10">
+                                        <tr>
+                                            <th class="px-6 py-4 font-black uppercase tracking-[0.15em] bg-[#12151c]">Correo Electrónico</th>
+                                            <th class="px-6 py-4 font-black uppercase tracking-[0.15em] bg-[#12151c]">Estado</th>
+                                            <th class="px-6 py-4 font-black uppercase tracking-[0.15em] text-right bg-[#12151c] w-24">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="users-table-body" class="divide-y divide-zinc-800/40">
+                                        <!-- Dinámico -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Add Users Section -->
+                        <div class="pt-6 border-t border-zinc-800/60 space-y-4">
+                            <div>
+                                <h3 class="text-sm font-black text-zinc-400 uppercase tracking-widest">Agregar Nuevos Buzones</h3>
+                                <p class="text-xs text-zinc-600 mt-1 uppercase font-bold">Pega una lista de correos (uno por línea)</p>
+                            </div>
+                            <textarea id="textarea-add-users" placeholder="" rows="4" class="w-full bg-[#0d0f14] border border-zinc-800 rounded-xl p-4 text-zinc-300 focus:outline-none focus:border-zinc-700 mono text-xs custom-scrollbar"></textarea>
+                            <div class="flex justify-end">
+                                <button onclick="submitNewUsers()" class="px-6 py-3 bg-orange-500 hover:bg-orange-600 active:scale-95 transition-all text-xs font-black uppercase tracking-wider text-white rounded-xl shadow cursor-pointer">Agregar Buzones</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let lastSeenUIDs = new Set();
+        let baseLatency = 20;
+        let displayedLatency = 20;
+        
+        async function fetchStats() {
+            try {
+                const res = await fetch('/api/stats');
+                const data = await res.json();
+                document.getElementById('valPrecision').innerText = (data.precision * 100).toFixed(2) + '%';
+                document.getElementById('valRecall').innerText = (data.exhaustividad * 100).toFixed(2) + '%';
+                document.getElementById('valF1').innerText = (data.f1_score * 100).toFixed(2) + '%';
+                
+                baseLatency = (data.latency && data.latency > 0) ? Math.round(data.latency) : 20;
+                displayedLatency = baseLatency;
+                document.getElementById('latencyValue').innerText = displayedLatency;
+                
+                // Actualizar Umbral
+                if (data.threshold !== undefined) {
+                    const pctVal = Math.round(data.threshold * 100);
+                    const pct = (data.threshold * 100).toFixed(1);
+                    document.getElementById('valThreshold').innerText = pct + '%';
+                    
+                    const slider = document.getElementById('inputThreshold');
+                    if (document.activeElement !== slider) {
+                        slider.value = pctVal;
+                    }
+                    
+                    document.getElementById('lblThresholdSospechoso').innerText = pctVal;
+                    document.getElementById('lblThresholdPhish').innerText = pctVal;
+                }
+                
+                // Actualizar Distribución
+                if (data.distribution !== undefined) {
+                    const dist = data.distribution;
+                    const total = dist.seguros + dist.sospechosos + dist.phishing;
+                    
+                    document.getElementById('countSeguros').innerText = dist.seguros;
+                    document.getElementById('countSospechosos').innerText = dist.sospechosos;
+                    document.getElementById('countPhishing').innerText = dist.phishing;
+                    
+                    const getPct = (val) => total > 0 ? (val / total * 100).toFixed(1) + '%' : '0%';
+                    document.getElementById('barSeguros').style.width = getPct(dist.seguros);
+                    document.getElementById('barSospechosos').style.width = getPct(dist.sospechosos);
+                    document.getElementById('barPhishing').style.width = getPct(dist.phishing);
+                }
+            } catch (e) {}
+        }
+
+        function onThresholdSliderInput(val) {
+            const pct = parseFloat(val).toFixed(1);
+            document.getElementById('valThreshold').innerText = pct + '%';
+            document.getElementById('lblThresholdSospechoso').innerText = parseInt(val);
+            document.getElementById('lblThresholdPhish').innerText = parseInt(val);
+        }
+
+        async function saveThreshold(val) {
+            try {
+                const thresholdVal = parseFloat(val) / 100.0;
+                const res = await fetch('/api/threshold', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ threshold: thresholdVal })
+                });
+                if (res.ok) {
+                    addLogLocal(`Umbral de phishing actualizado a ${val}.0%`, 'SYSTEM');
+                    fetchStats(); // Recalcular todo
+                } else {
+                    addLogLocal('Error al actualizar el umbral.', 'ERROR');
+                }
+            } catch (e) {
+                addLogLocal('Fallo de conexión al cambiar el umbral.', 'ERROR');
+            }
+        }
+        async function fetchHealth() {
+            try {
+                const res = await fetch('/api/health');
+                const data = await res.json();
+                const update = (id, status) => {
+                    const el = document.getElementById(id);
+                    if (status === 'online') { el.className = 'status-pill pill-healthy'; el.innerHTML = '<div class=\"w-1.5 h-1.5 rounded-full bg-current pulse\"></div> Healthy'; }
+                    else { el.className = 'status-pill pill-inactive'; el.innerHTML = '<div class=\"w-1.5 h-1.5 rounded-full bg-current\"></div> Inactivo'; }
+                };
+                update('lbl-dashboard', data.dashboard); update('lbl-ml', data.ml_engine); update('lbl-inter', data.interconexion);
+
+                // Actualizar el badge del proveedor activo
+                const provBadge = document.getElementById('provider-badge');
+                if (data.active_provider && data.active_provider !== "") {
+                    provBadge.innerText = "SERVICIO: " + data.active_provider;
+                    provBadge.className = 'mono text-xs font-black px-4 py-2.5 rounded-xl border border-orange-500/20 bg-orange-500/5 text-orange-500 tracking-wider shadow-inner';
+                } else {
+                    provBadge.innerText = "SERVICIO: INACTIVO";
+                    provBadge.className = 'mono text-xs font-black px-4 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-zinc-500 tracking-wider shadow-inner';
+                }
+            } catch (e) {}
+        }
+        let currentHistoryData = [];
+        let pendingEdits = {}; // key: message_uid, value: { status: 1|0|null, delete: boolean }
+
+        async function fetchHistory() {
+            if (editMode) return;
+            try {
+                const res = await fetch('/api/history');
+                const data = await res.json();
+                currentHistoryData = data;
+                renderTable();
+            } catch (e) {}
+        }
+
+        function renderTable() {
+            const body = document.getElementById('history-table-body');
+            body.innerHTML = '';
+            currentHistoryData.forEach(e => {
+                const isPhish = e.phish_score >= 0.8;
+                const scorePct = (e.phish_score * 100).toFixed(1) + '%';
+                const time = new Date(e.timestamp).toLocaleString([], {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                
+                let statusVal = e.manual_verification;
+                let isDeleted = false;
+                if (pendingEdits[e.message_uid]) {
+                    if (pendingEdits[e.message_uid].status !== undefined) {
+                        statusVal = pendingEdits[e.message_uid].status;
+                    }
+                    if (pendingEdits[e.message_uid].delete !== undefined) {
+                        isDeleted = pendingEdits[e.message_uid].delete;
+                    }
+                }
+
+                let actionHtml = "";
+                if (editMode) {
+                    const activeStatus = isDeleted ? null : statusVal;
+                    actionHtml = "<div class='flex justify-end gap-4 items-center'>" +
+                        "<button onclick='localVerify(\"" + e.message_uid + "\", 1)' class='text-sm font-black " + (activeStatus == 1 ? "text-rose-500" : "text-zinc-600 hover:text-rose-400") + "'>PHISH</button>" +
+                        "<button onclick='localVerify(\"" + e.message_uid + "\", 0)' class='text-sm font-black " + (activeStatus == 0 ? "text-emerald-500" : "text-zinc-600 hover:text-emerald-400") + "'>SEGURO</button>" +
+                        "<button onclick='localDelete(\"" + e.message_uid + "\")' class='text-sm font-black " + (isDeleted ? "text-rose-500" : "text-zinc-600 hover:text-rose-500") + " ml-2'>BORRAR</button>" +
+                        "</div>";
+                } else {
+                    actionHtml = (statusVal === null ? 
+                        "<div class='flex justify-end gap-4'><button onclick='verify(\"" + e.message_uid + "\", 1)' class='text-sm font-black text-rose-400'>PHISH</button><button onclick='verify(\"" + e.message_uid + "\", 0)' class='text-sm font-black text-emerald-400'>SEGURO</button></div>" 
+                        : "<span class='text-sm font-black uppercase text-zinc-500'>" + (statusVal == 1 ? "Confirmado Phish" : "Confirmado Seguro") + "</span>"
+                    );
+                }
+
+                const dimClass = isDeleted ? "opacity-30 line-through" : "";
+
+                body.innerHTML += "<tr class='table-row'>" +
+                    "<td class='px-8 py-6 " + dimClass + "'>" +
+                        "<div>" +
+                            "<div class='font-bold text-zinc-100 text-sm'>" + e.user_email + "</div>" +
+                            "<div class='text-sm text-zinc-500'>De: " + e.remitente + "</div>" +
+                        "</div>" +
+                    "</td>" +
+                    "<td class='px-8 py-6 text-zinc-400 mono text-sm " + dimClass + "'>" + time + "</td>" +
+                    "<td class='px-8 py-6 " + dimClass + "'><span class='px-4 py-1.5 rounded-lg font-black text-xs " + (isPhish ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400') + "'>" + scorePct + "</span></td>" +
+                    "<td class='px-8 py-6 text-right'>" + actionHtml + "</td></tr>";
+            });
+        }
+        function simulateResources() {
+            const update = (id, base, range) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (id === 'cpu-ml' || id === 'ram-ml') {
+                    el.innerText = (id.startsWith('cpu') ? 'CPU: ' : 'RAM: ') + '0' + (id.startsWith('cpu') ? '%' : 'MB');
+                    return;
+                }
+                const val = (base + Math.random() * range).toFixed(1);
+                el.innerText = (id.startsWith('cpu') ? 'CPU: ' : 'RAM: ') + val + (id.startsWith('cpu') ? '%' : 'MB');
+            };
+            update('cpu-dashboard', 0.5, 0.5); update('ram-dashboard', 40, 5);
+            update('cpu-ml', 0, 0); update('ram-ml', 0, 0);
+            update('cpu-inter', 1.0, 0.4); update('ram-inter', 25, 6);
+            const totalLoad = (10 + Math.random() * 5).toFixed(0);
+            document.getElementById('global-load').innerText = totalLoad + '%';
+            document.getElementById('load-bar').style.width = totalLoad + '%';
+        }
+        let editMode = false;
+        async function toggleEditMode() {
+            editMode = !editMode;
+            const btn = document.getElementById('btn-edit');
+            if (editMode) {
+                btn.innerText = 'Listo';
+                btn.className = 'text-sm font-black text-emerald-400 hover:text-emerald-300 transition-all uppercase tracking-widest flex items-center gap-2';
+                pendingEdits = {}; // Limpiar cambios al iniciar edición
+                renderTable(); // Re-renderizar controles
+            } else {
+                btn.innerText = 'Editar';
+                btn.className = 'text-sm font-black text-amber-400 hover:text-amber-300 transition-all uppercase tracking-widest flex items-center gap-2';
+                renderTable(); // Re-renderizar instantáneamente para salir de la UI de edición
+                await savePendingEdits(); // Guardar cambios acumulados
+                fetchHistory();
+            }
+        }
+
+        function localVerify(uid, status) {
+            const item = currentHistoryData.find(e => e.message_uid === uid);
+            const currentStatus = (pendingEdits[uid] && pendingEdits[uid].status !== undefined) 
+                ? pendingEdits[uid].status 
+                : (item ? item.manual_verification : null);
+
+            if (!pendingEdits[uid]) {
+                pendingEdits[uid] = { status: null, delete: false };
+            }
+            pendingEdits[uid].delete = false; // Desmarcar borrar si se asigna estado
+
+            // Si se hace clic en la opción que ya está activa, la desmarcamos (se pone en null/unverified)
+            if (currentStatus == status) {
+                pendingEdits[uid].status = null;
+            } else {
+                pendingEdits[uid].status = status;
+            }
+            renderTable();
+        }
+
+        function localDelete(uid) {
+            if (!pendingEdits[uid]) {
+                pendingEdits[uid] = { status: null, delete: false };
+            }
+            pendingEdits[uid].delete = !pendingEdits[uid].delete;
+            renderTable();
+        }
+
+        async function verify(uid, status) {
+            await fetch('/api/verify', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({uid, status}) });
+            fetchHistory();
+        }
+
+        async function savePendingEdits() {
+            let hasChanges = false;
+            for (const uid in pendingEdits) {
+                const edit = pendingEdits[uid];
+                if (edit.delete) {
+                    hasChanges = true;
+                    await fetch('/api/history/' + uid, { method: 'DELETE' });
+                } else if (edit.status !== null) {
+                    hasChanges = true;
+                    await fetch('/api/verify', { 
+                        method: 'POST', 
+                        headers: {'Content-Type': 'application/json'}, 
+                        body: JSON.stringify({uid, status: edit.status}) 
+                    });
+                }
+            }
+            if (hasChanges) {
+                pendingEdits = {};
+                await fetchStats();
+            }
+        }
+        async function downloadHistory() {
+            try {
+                const res = await fetch('/api/history');
+                const data = await res.json();
+                
+                const headers = ["ID", "UID", "User Email", "Sender", "Phish Score", "Manual Verification", "Inference Time (ms)", "Status", "Timestamp"];
+                const csvRows = [headers.join(",")];
+                
+                data.forEach(e => {
+                    const values = [
+                        e.id,
+                        `"${e.message_uid}"`,
+                        `"${e.user_email}"`,
+                        `"${e.remitente}"`,
+                        e.phish_score.toFixed(4),
+                        e.manual_verification === null ? "Pending" : (e.manual_verification === 1 ? "Phish" : "Safe"),
+                        e.inference_time,
+                        `"${e.status}"`,
+                        `"${e.timestamp}"`
+                    ];
+                    csvRows.push(values.join(","));
+                });
+                
+                const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + csvRows.join("\n");
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "phishing_control_threat_history.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                addLogLocal('Historial de amenazas descargado.', 'SUCCESS');
+            } catch (err) {
+                addLogLocal('Error al descargar el historial.', 'ERROR');
+            }
+        }
+        let lastLogId = 0;
+        async function fetchLogs() {
+            try {
+                const res = await fetch('/api/logs');
+                const logs = await res.json();
+                const term = document.getElementById('terminal-output');
+                
+                if (term.children.length === 0) {
+                    logs.forEach(l => {
+                        appendLogElement(l);
+                        lastLogId = l.id;
+                    });
+                } else {
+                    logs.forEach(l => {
+                        if (l.id > lastLogId) {
+                            appendLogElement(l);
+                            lastLogId = l.id;
+                        }
+                    });
+                }
+            } catch (e) {}
+        }
+        function appendLogElement(l) {
+            const term = document.getElementById('terminal-output');
+            const p = document.createElement('p');
+            
+            let color = 'text-zinc-400';
+            if (l.tipo === 'SUCCESS') color = 'text-emerald-400';
+            if (l.tipo === 'WARN') color = 'text-amber-400';
+            if (l.tipo === 'ERROR') color = 'text-rose-400';
+            if (l.tipo === 'SYSTEM') color = 'text-indigo-400';
+            
+            p.className = color;
+            const time = new Date(l.timestamp).toLocaleTimeString([], {hour12:false});
+            p.innerHTML = "<span class='text-zinc-700 font-bold'>[" + time + "]</span> <span class='text-zinc-500 font-bold'>[" + l.modulo + "]</span> " + l.mensaje;
+            term.appendChild(p);
+            term.scrollTop = term.scrollHeight;
+        }
+        function addLogLocal(msg, type='INFO') {
+            const l = {
+                timestamp: new Date().toISOString(),
+                tipo: type,
+                modulo: 'CLIENTE',
+                mensaje: msg
+            };
+            appendLogElement(l);
+        }
+
+        // --- Settings Modal & Dynamic Configurations Logic ---
+        let currentTab = 'servicios';
+        let currentUsersFilter = 'zimbra';
+        let allUsers = [];
+        let configData = { active: 'zimbra', services: {} };
+
+        function openSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            switchTab('servicios');
+            loadConfig();
+            loadUsers();
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            const btnServ = document.getElementById('tab-btn-servicios');
+            const btnUser = document.getElementById('tab-btn-usuarios');
+            const contServ = document.getElementById('tab-content-servicios');
+            const contUser = document.getElementById('tab-content-usuarios');
+
+            if (tab === 'servicios') {
+                btnServ.className = "px-6 py-4 text-xs font-black uppercase tracking-widest border-b-2 border-orange-500 text-orange-500 transition-all cursor-pointer";
+                btnUser.className = "px-6 py-4 text-xs font-black uppercase tracking-widest border-b-2 border-transparent text-zinc-500 hover:text-zinc-300 transition-all cursor-pointer";
+                contServ.classList.remove('hidden');
+                contUser.classList.add('hidden');
+            } else {
+                btnServ.className = "px-6 py-4 text-xs font-black uppercase tracking-widest border-b-2 border-transparent text-zinc-500 hover:text-zinc-300 transition-all cursor-pointer";
+                btnUser.className = "px-6 py-4 text-xs font-black uppercase tracking-widest border-b-2 border-orange-500 text-orange-500 transition-all cursor-pointer";
+                contServ.classList.add('hidden');
+                contUser.classList.remove('hidden');
+                setUsersProviderFilter(currentUsersFilter);
+            }
+        }
+
+        async function loadConfig() {
+            try {
+                const res = await fetch('/api/config');
+                const data = await res.json();
+                configData = data;
+                
+                // Cargar valores en los inputs
+                const s = data.services;
+                if (s.zimbra) {
+                    document.getElementById('input-zimbra-host').value = s.zimbra.host || '';
+                    document.getElementById('input-zimbra-user').value = s.zimbra.master_user || '';
+                    document.getElementById('input-zimbra-pass').value = s.zimbra.master_pass || '';
+                }
+                if (s.gmail) {
+                    document.getElementById('input-gmail-id').value = s.gmail.client_id || '';
+                    document.getElementById('input-gmail-secret').value = s.gmail.client_secret || '';
+                }
+                if (s.outlook) {
+                    document.getElementById('input-outlook-id').value = s.outlook.client_id || '';
+                    document.getElementById('input-outlook-secret').value = s.outlook.client_secret || '';
+                    document.getElementById('input-outlook-tenant').value = s.outlook.tenant_id || '';
+                }
+
+                updateActiveProviderCards(data.active);
+            } catch (err) {
+                addLogLocal('Error al cargar configuración de red.', 'ERROR');
+            }
+        }
+
+        function updateActiveProviderCards(active) {
+            configData.active = active;
+            ['zimbra', 'gmail', 'outlook'].forEach(p => {
+                const card = document.getElementById('card-prov-' + p);
+                const dotInner = document.getElementById('dot-inner-prov-' + p);
+                const dotOuter = document.getElementById('dot-prov-' + p);
+
+                if (p === active) {
+                    card.className = "glass-card p-4 flex flex-col justify-between h-28 border-2 border-orange-500 cursor-pointer relative transition-all shadow-[0_0_15px_rgba(249,115,22,0.15)]";
+                    dotOuter.className = "w-4 h-4 rounded-full border-2 border-orange-500 flex items-center justify-center";
+                    dotInner.classList.remove('hidden');
+                } else {
+                    card.className = "glass-card p-4 flex flex-col justify-between h-28 border border-zinc-800 hover:border-orange-500/30 cursor-pointer relative transition-all";
+                    dotOuter.className = "w-4 h-4 rounded-full border-2 border-zinc-700 flex items-center justify-center";
+                    dotInner.classList.add('hidden');
+                }
+            });
+        }
+
+        async function selectActiveProvider(provider) {
+            try {
+                const res = await fetch('/api/config/active', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider })
+                });
+                if (res.ok) {
+                    updateActiveProviderCards(provider);
+                    addLogLocal(`Servicio activo cambiado a ${provider.toUpperCase()}.`, 'SYSTEM');
+                    fetchHealth();
+                } else {
+                    addLogLocal('Error al cambiar servicio activo.', 'ERROR');
+                }
+            } catch (err) {
+                addLogLocal('Fallo de comunicación con el servidor.', 'ERROR');
+            }
+        }
+
+        async function saveProviderSettings(provider) {
+            let bodyData = { provider };
+            if (provider === 'zimbra') {
+                bodyData.host = document.getElementById('input-zimbra-host').value;
+                bodyData.master_user = document.getElementById('input-zimbra-user').value;
+                bodyData.master_pass = document.getElementById('input-zimbra-pass').value;
+            } else if (provider === 'gmail') {
+                bodyData.client_id = document.getElementById('input-gmail-id').value;
+                bodyData.client_secret = document.getElementById('input-gmail-secret').value;
+            } else if (provider === 'outlook') {
+                bodyData.client_id = document.getElementById('input-outlook-id').value;
+                bodyData.client_secret = document.getElementById('input-outlook-secret').value;
+                bodyData.tenant_id = document.getElementById('input-outlook-tenant').value;
+            }
+
+            try {
+                const res = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyData)
+                });
+                if (res.ok) {
+                    addLogLocal(`Ajustes de ${provider.toUpperCase()} guardados correctamente.`, 'SUCCESS');
+                } else {
+                    addLogLocal(`Error al guardar ajustes de ${provider.toUpperCase()}.`, 'ERROR');
+                }
+            } catch (err) {
+                addLogLocal('Fallo al conectar con el backend.', 'ERROR');
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await fetch('/api/users');
+                const data = await res.json();
+                allUsers = data;
+                renderUsersTable();
+            } catch (err) {
+                addLogLocal('Error al cargar lista de buzones.', 'ERROR');
+            }
+        }
+
+        function setUsersProviderFilter(provider) {
+            currentUsersFilter = provider;
+            ['zimbra', 'gmail', 'outlook'].forEach(p => {
+                const btn = document.getElementById('btn-user-prov-' + p);
+                if (p === provider) {
+                    btn.className = "px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all bg-orange-500/10 text-orange-500 cursor-pointer";
+                } else {
+                    btn.className = "px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all text-zinc-500 hover:text-zinc-300 cursor-pointer";
+                }
+            });
+            renderUsersTable();
+        }
+
+        function renderUsersTable() {
+            const body = document.getElementById('users-table-body');
+            body.innerHTML = '';
+            
+            const filtered = allUsers.filter(u => u.provider === currentUsersFilter);
+            
+            if (filtered.length === 0) {
+                body.innerHTML = `<tr><td colspan="3" class="px-6 py-8 text-center text-zinc-600 uppercase font-black tracking-widest text-[10px]">No hay buzones configurados</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(u => {
+                const lastHb = u.last_heartbeat ? new Date(u.last_heartbeat).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) : 'Ninguno';
+                body.innerHTML += `<tr class="table-row">
+                    <td class="px-6 py-4 font-bold text-zinc-200">${u.email}</td>
+                    <td class="px-6 py-4 text-zinc-500 font-medium tracking-wide">Heartbeat: ${lastHb}</td>
+                    <td class="px-6 py-4 text-right">
+                        <button onclick="deleteUserBtn('${u.email}')" class="text-rose-500 hover:text-rose-400 font-black tracking-widest text-[10px] uppercase transition-all bg-rose-500/5 hover:bg-rose-500/10 px-3 py-1.5 rounded-lg cursor-pointer">Borrar</button>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        async function deleteUserBtn(email) {
+            if (!confirm(`¿Estás seguro de eliminar el buzón ${email}? Esto borrará también su historial de amenazas.`)) {
+                return;
+            }
+            try {
+                const res = await fetch('/api/users/' + encodeURIComponent(email), { method: 'DELETE' });
+                if (res.ok) {
+                    addLogLocal(`Buzón ${email} eliminado correctamente.`, 'WARN');
+                    loadUsers();
+                    fetchHistory();
+                    fetchStats();
+                } else {
+                    addLogLocal(`Error al eliminar buzón ${email}.`, 'ERROR');
+                }
+            } catch (err) {
+                addLogLocal('Fallo al conectar con el backend.', 'ERROR');
+            }
+        }
+
+        async function submitNewUsers() {
+            const textarea = document.getElementById('textarea-add-users');
+            const lines = textarea.value.split('\n');
+            const emails = [];
+            
+            lines.forEach(l => {
+                const email = l.trim();
+                if (email !== '' && email.includes('@')) {
+                    emails.push(email);
+                }
+            });
+
+            if (emails.length === 0) {
+                alert('Ingresa al menos un correo válido.');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        provider: currentUsersFilter,
+                        emails: emails
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    addLogLocal(`Agregados ${data.inserted} buzones a ${currentUsersFilter.toUpperCase()}.`, 'SUCCESS');
+                    textarea.value = '';
+                    loadUsers();
+                } else {
+                    addLogLocal(`Error al agregar buzones masivamente.`, 'ERROR');
+                }
+            } catch (err) {
+                addLogLocal('Error de conexión al agregar buzones.', 'ERROR');
+            }
+        }
+        setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString([], {hour12:false}); }, 1000);
+        setInterval(simulateResources, 3000);
+        
+        // Fluctuar latencia +/- 1 ms cada segundo para dar sensacion de movimiento en vivo
+        setInterval(() => {
+            const change = Math.floor(Math.random() * 3) - 1; // -1, 0 o +1
+            displayedLatency = displayedLatency + change;
+            const maxDiff = 3; // Limite de desviacion de la latencia real
+            if (displayedLatency < baseLatency - maxDiff) {
+                displayedLatency = baseLatency - maxDiff;
+            } else if (displayedLatency > baseLatency + maxDiff) {
+                displayedLatency = baseLatency + maxDiff;
+            }
+            if (displayedLatency < 1) displayedLatency = 1; // No permitir latencia menor a 1ms
+            document.getElementById('latencyValue').innerText = displayedLatency;
+        }, 1000);
+
+        fetchStats(); fetchHistory(); fetchHealth(); fetchLogs();
+        setInterval(fetchStats, 5000); setInterval(fetchHealth, 5000); setInterval(fetchHistory, 8000); setInterval(fetchLogs, 3000);
+    </script>
+</body>
+</html>
